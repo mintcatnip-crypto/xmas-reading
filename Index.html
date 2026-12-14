@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>平興國小｜聖誕閱讀冒險王・查點與兌換站</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: linear-gradient(135deg, #163020 0%, #234d32 50%, #7c1d1d 100%);
+      min-height: 100vh;
+    }
+    .xmas-card {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border: 3px solid #eab308;
+    }
+    .snow-badge {
+      background: linear-gradient(90deg, #b91c1c, #dc2626);
+    }
+    #reader__dashboard_section_csr span { color: #374151 !important; }
+  </style>
+</head>
+<body class="p-3 md:p-6 flex flex-col items-center">
+
+  <!-- 頂部標題區 -->
+  <header class="w-full max-w-2xl text-center text-white mb-5">
+    <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-500 text-red-950 font-black text-xs tracking-wider mb-2 shadow">
+      <span>🎅 PINGXING LIBRARY CHRISTMAS EVENT</span>
+      <span id="syncStatusBadge" class="px-2 py-0.5 rounded-full bg-emerald-800 text-white text-[10px]">資料同步中...</span>
+    </div>
+    <h1 class="text-2xl md:text-4xl font-black tracking-tight drop-shadow-md">
+      🎄 聖誕閱讀冒險王・查點與兌換站
+    </h1>
+    <p class="text-amber-100 text-sm mt-1">掃描借書證查詢目前點數・兌換好禮並印出兌換單至教務處領獎</p>
+  </header>
+
+  <!-- 主容器 -->
+  <main class="w-full max-w-2xl space-y-5">
+
+    <!-- 步驟一：掃描借書證查詢 -->
+    <section id="loginSection" class="xmas-card rounded-3xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-black text-emerald-900 flex items-center gap-2">
+          <span>🪪</span> 掃描借書證查詢點數與兌換
+        </h2>
+        <div class="flex gap-2">
+          <button onclick="syncDatabase(true)" title="重新同步最新點數與庫存" class="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 text-sm font-bold rounded-xl border border-amber-300 transition">
+            🔄 重整資料
+          </button>
+          <button onclick="toggleCamera()" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-xl shadow transition flex items-center gap-1">
+            📷 相機掃描
+          </button>
+        </div>
+      </div>
+
+      <!-- 相機掃描區塊 -->
+      <div id="cameraContainer" class="hidden mb-4 bg-gray-900 rounded-2xl p-3 text-center">
+        <div class="text-amber-300 text-sm font-bold mb-2">📷 請將「借書證條碼」對準鏡頭框線</div>
+        <div id="reader" class="w-full max-w-sm mx-auto rounded-xl overflow-hidden bg-black"></div>
+        <button onclick="stopCamera()" class="mt-3 px-4 py-1.5 bg-gray-600 hover:bg-gray-500 text-white text-xs rounded-lg">
+          關閉相機
+        </button>
+      </div>
+
+      <!-- 條碼槍或手動輸入區 -->
+      <form onsubmit="handleStudentSearch(event)" class="flex gap-2">
+        <input 
+          type="text" 
+          id="studentIdInput" 
+          placeholder="請用條碼槍「嗶」借書證，或輸入學號..." 
+          autocomplete="off"
+          autofocus
+          class="flex-1 px-4 py-3.5 text-lg font-bold border-2 border-emerald-300 rounded-2xl focus:outline-none focus:border-red-600 transition"
+        >
+        <button type="submit" class="px-6 py-3.5 snow-badge hover:opacity-90 text-white font-black text-lg rounded-2xl shadow-lg transition">
+          查詢
+        </button>
+      </form>
+    </section>
+
+    <!-- 步驟二：學生點數與獎品兌換區 -->
+    <section id="dashboardSection" class="hidden space-y-5">
+      
+      <!-- 學生資訊與點數卡片 -->
+      <div class="xmas-card rounded-3xl p-6 shadow-2xl relative overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span class="px-3 py-1 bg-emerald-100 text-emerald-800 font-bold text-xs rounded-full" id="stuClassSeat">
+              -- 班 -- 號
+            </span>
+            <h2 class="text-2xl md:text-3xl font-black text-gray-800 mt-1" id="stuName">
+              --
+            </h2>
+            <p class="text-xs text-gray-500 font-mono" id="stuIdLabel">學號：--</p>
+          </div>
+
+          <div class="text-right bg-red-50 border-2 border-red-200 px-5 py-3 rounded-2xl">
+            <div class="text-xs font-bold text-red-700">目前可用聖誕點數</div>
+            <div class="text-4xl font-black text-red-600" id="stuPoints">0</div>
+            <div class="text-[11px] text-gray-500 mt-0.5">歷史累計：<span id="stuTotalEarned">0</span> 點</div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-gray-200 flex justify-between items-center">
+          <span class="text-xs text-gray-500">查完點數或兌換完畢請記得登出</span>
+          <button onclick="logoutStudent()" class="px-4 py-1.5 bg-gray-100 hover:bg-red-100 text-gray-700 hover:text-red-700 font-bold text-xs rounded-xl transition">
+            🔄 切換下一位同學（完成登出）
+          </button>
+        </div>
+      </div>
+
+      <!-- 兌換聖誕獎品櫃檯 -->
+      <div class="xmas-card rounded-3xl p-6 shadow-2xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <h3 class="text-lg font-black text-red-800">🎁 聖誕禮物兌換櫃檯</h3>
+          <span class="px-2.5 py-1 bg-amber-100 text-amber-900 text-xs font-black rounded-lg border border-amber-300">
+            📍 兌換後請印出單據至「教務處」領獎
+          </span>
+        </div>
+        <p class="text-xs text-gray-500 mb-4">點選想兌換的獎品，系統將自動扣除點數並產生獎品兌換單：</p>
+        
+        <div id="rewardGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- 獎品卡片由 JS 動態生成 -->
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- 獎品兌換單 Modal -->
+  <div id="receiptModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border-4 border-red-600">
+      
+      <!-- 實際列印預覽區域 -->
+      <div id="printableReceiptArea" class="bg-white border-2 border-dashed border-gray-400 rounded-2xl p-4 text-gray-900">
+        <div class="text-center border-b-2 border-dashed border-black pb-2 mb-3">
+          <div class="text-xs font-bold tracking-wide">桃園市平興國小・圖書推廣活動</div>
+          <h3 class="text-[15px] font-black whitespace-nowrap mt-1">🎄 聖誕閱讀獎品兌換單 🎄</h3>
+        </div>
+
+        <div class="border-2 border-black rounded-lg py-2 px-2 text-center font-black text-sm mb-3 bg-gray-50">
+          ★ 請同學填寫下方資料後 ★<br>
+          持本單至【教務處】兌換獎品
+        </div>
+
+        <div class="space-y-3 mb-3 pb-3 border-b-2 border-dashed border-black">
+          <div class="text-xs font-black text-gray-800">
+            ✍️ 請用原子筆正楷填寫領獎人資料：
+          </div>
+          
+          <div class="text-base font-black tracking-wider pt-1 flex items-center">
+            <span class="whitespace-nowrap">班 級：</span>
+            <span class="flex-1 border-b-2 border-black mx-1 inline-block h-5"></span>
+            <span class="whitespace-nowrap">班</span>
+          </div>
+
+          <div class="text-base font-black tracking-wider pt-1 flex items-center">
+            <span class="whitespace-nowrap">座 號：</span>
+            <span class="flex-1 border-b-2 border-black mx-1 inline-block h-5"></span>
+            <span class="whitespace-nowrap">號</span>
+          </div>
+
+          <div class="text-base font-black tracking-wider pt-1 flex items-center">
+            <span class="whitespace-nowrap">姓 名：</span>
+            <span class="flex-1 border-b-2 border-black ml-1 inline-block h-5"></span>
+          </div>
+
+          <div class="text-xs font-bold text-gray-700 pt-1 font-mono">
+            系統核對學號：<span id="recStuId">--</span>
+          </div>
+        </div>
+
+        <div class="space-y-1 text-sm border-b-2 border-dashed border-black pb-2.5 mb-2.5">
+          <div class="text-xs font-bold text-gray-700">兌換獎品項目：</div>
+          <div class="text-base font-black text-gray-900 py-0.5" id="recRewardName">🎁 --</div>
+          <div class="text-xs font-bold">扣除點數：<span id="recCost">-0 點</span></div>
+          <div class="text-xs font-bold">剩餘可用點數：<span id="recRemain">0 點</span></div>
+        </div>
+
+        <div class="space-y-2 text-xs font-bold pt-0.5">
+          <div class="flex items-center">
+            <span class="whitespace-nowrap">教務處發放核章：</span>
+            <span class="flex-1 border-b border-black ml-1 inline-block h-4"></span>
+          </div>
+          <div>狀態：已領取 □</div>
+        </div>
+
+        <div class="text-center text-[11px] font-bold text-gray-800 mt-4 pt-2 border-t border-gray-200 leading-relaxed">
+          謝謝參與！請繼續閱讀探險！<br>
+          🎄 Merry Christmas!
+        </div>
+      </div>
+
+      <!-- 操作按鈕區 -->
+      <div class="no-print mt-4 space-y-2">
+        <div id="printLimitNotice" class="text-center text-xs font-black text-red-600 bg-red-50 py-1.5 px-2 rounded-lg border border-red-200">
+          ⚠️ 每張兌換單限列印一次，請確認印表機已就緒再點擊
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnNormalPrint" onclick="printReceiptClean()" class="py-3 px-3 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl shadow flex items-center justify-center gap-1.5 text-sm transition cursor-pointer">
+            🖨️ 列印兌換單
+          </button>
+          <button id="btnBlePrint" onclick="printViaBlePrinter()" class="py-3 px-3 bg-amber-500 hover:bg-amber-600 text-red-950 font-black rounded-xl shadow flex items-center justify-center gap-1.5 text-sm transition cursor-pointer">
+            🧾 XP-Q90EC 直印
+          </button>
+        </div>
+        <button onclick="closeReceiptModal()" class="w-full py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-sm">
+          完成並關閉視窗
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 一般系統通知 Modal -->
+  <div id="toastModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-4 border-amber-400">
+      <div id="toastIcon" class="text-5xl mb-3">🎄</div>
+      <h4 id="toastTitle" class="text-xl font-black text-gray-800 mb-2">系統通知</h4>
+      <p id="toastMessage" class="text-gray-600 text-base mb-5 leading-relaxed"></p>
+      <button onclick="closeToast()" class="w-full py-3 snow-badge text-white font-black rounded-2xl text-lg shadow">
+        我知道了
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading 遮罩 -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 bg-black/50 z-50 flex flex-col items-center justify-center text-white">
+    <div class="animate-spin rounded-full h-14 w-14 border-4 border-amber-400 border-t-transparent mb-3"></div>
+    <p class="font-bold tracking-wider">資料處理中...</p>
+  </div>
+
+  <script>
+    // ★★★ 請將下方網址替換為你的 Google Apps Script 網頁應用程式部署網址 (/exec) ★★★
+    const GAS_API_URL = 'https://script.google.com/macros/s/你的部署ID/exec';
+
+    let studentsCache = {}; // 本機記憶體快取：實現掃碼 0ms 秒查
+    let rewardList = [];
+    let currentStudent = null;
+    let lastReceipt = null;
+    let html5QrCode = null;
+    let isSynced = false;
+
+    // 網頁載入後立即預載試算表資料至記憶體
+    window.addEventListener('DOMContentLoaded', () => {
+      syncDatabase(false);
+    });
+
+    async function syncDatabase(showToastOnDone = false) {
+      const badge = document.getElementById('syncStatusBadge');
+      badge.innerText = '同步中...';
+      badge.className = 'px-2 py-0.5 rounded-full bg-amber-700 text-white text-[10px]';
+
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=init`);
+        const data = await res.json();
+        if (data.success) {
+          studentsCache = data.students || {};
+          rewardList = data.rewards || [];
+          isSynced = true;
+          badge.innerText = `⚡ 已就緒 (${Object.keys(studentsCache).length}人)`;
+          badge.className = 'px-2 py-0.5 rounded-full bg-emerald-800 text-white text-[10px]';
+          if (currentStudent && studentsCache[currentStudent.id]) {
+            currentStudent = studentsCache[currentStudent.id];
+            renderDashboard();
+          }
+          if (showToastOnDone) showAlert('同步完成', '已取得試算表最新點數與獎品庫存！', '⚡');
+        }
+      } catch (err) {
+        badge.innerText = '⚠️ 離線/連線異常';
+        badge.className = 'px-2 py-0.5 rounded-full bg-red-800 text-white text-[10px]';
+      }
+    }
+
+    function setLoading(show) {
+      document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+    }
+
+    function showAlert(title, message, icon = '🎄') {
+      document.getElementById('toastIcon').innerText = icon;
+      document.getElementById('toastTitle').innerText = title;
+      document.getElementById('toastMessage').innerText = message;
+      document.getElementById('toastModal').classList.remove('hidden');
+    }
+
+    function closeToast() {
+      document.getElementById('toastModal').classList.add('hidden');
+      if (!currentStudent) {
+        document.getElementById('studentIdInput').focus();
+      }
+    }
+
+    // 1. 查詢學生資料 (優先命中記憶體快取 0ms 秒開，並於背景核對最新餘額)
+    async function handleStudentSearch(e) {
+      if (e) e.preventDefault();
+      const id = document.getElementById('studentIdInput').value.trim();
+      if (!id) return;
+
+      stopCamera();
+
+      // 若快取中已有此學生，0 延遲立即顯示畫面！
+      if (isSynced && studentsCache[id]) {
+        currentStudent = { ...studentsCache[id] };
+        renderDashboard();
+        // 背景靜默向伺服器核對最新點數 (防止剛在其他台加點尚未同步)
+        fetch(`${GAS_API_URL}?action=getStudent&studentId=${encodeURIComponent(id)}`)
+          .then(r => r.json())
+          .then(res => {
+            if (res.success && currentStudent && currentStudent.id === id) {
+              studentsCache[id] = res.student;
+              currentStudent = { ...res.student };
+              rewardList = res.rewards || rewardList;
+              document.getElementById('stuPoints').innerText = currentStudent.points;
+              document.getElementById('stuTotalEarned').innerText = currentStudent.totalEarned;
+              renderRewards();
+            }
+          }).catch(() => {});
+        return;
+      }
+
+      // 若尚未同步完成或快取無資料，直接向伺服器單筆查詢
+      setLoading(true);
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=getStudent&studentId=${encodeURIComponent(id)}`);
+        const data = await res.json();
+        setLoading(false);
+        if (data.success) {
+          studentsCache[id] = data.student;
+          currentStudent = { ...data.student };
+          rewardList = data.rewards || [];
+          renderDashboard();
+        } else {
+          showAlert('查詢失敗', data.message, '❌');
+          document.getElementById('studentIdInput').value = '';
+        }
+      } catch (err) {
+        setLoading(false);
+        showAlert('連線錯誤', err.message, '⚠️');
+      }
+    }
+
+    function renderDashboard() {
+      document.getElementById('stuClassSeat').innerText = `${currentStudent.className} 班 ${currentStudent.seatNo} 號`;
+      document.getElementById('stuName').innerText = currentStudent.name;
+      document.getElementById('stuIdLabel').innerText = `借書證學號：${currentStudent.id}`;
+      document.getElementById('stuPoints').innerText = currentStudent.points;
+      document.getElementById('stuTotalEarned').innerText = currentStudent.totalEarned;
+
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('dashboardSection').classList.remove('hidden');
+      renderRewards();
+    }
+
+    function renderRewards() {
+      const grid = document.getElementById('rewardGrid');
+      grid.innerHTML = '';
+
+      if (!rewardList || rewardList.length === 0) {
+        grid.innerHTML = '<div class="col-span-2 text-center py-6 text-gray-500">目前尚無上架的聖誕獎品</div>';
+        return;
+      }
+
+      rewardList.forEach(item => {
+        const hasStock = item.stock > 0;
+        const canAfford = hasStock && (currentStudent.points >= item.cost);
+        
+        let btnText = '立即兌換';
+        if (!hasStock) btnText = '已兌換完畢';
+        else if (!canAfford) btnText = '點數還差一點點';
+
+        const mediaHtml = item.imageUrl
+          ? `<div class="w-full h-36 bg-white rounded-xl overflow-hidden mb-3 border border-gray-200 flex items-center justify-center relative">
+               <img src="${item.imageUrl}" alt="${item.name}" class="w-full h-full object-contain p-1"
+                    onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+               <div class="hidden w-full h-full items-center justify-center text-5xl bg-amber-50">${item.icon}</div>
+             </div>`
+          : `<div class="w-full h-28 bg-amber-50/80 rounded-xl mb-3 border border-amber-200 flex items-center justify-center text-5xl">
+               ${item.icon}
+             </div>`;
+
+        const card = document.createElement('div');
+        card.className = `p-4 rounded-2xl border-2 flex flex-col justify-between transition ${
+          canAfford ? 'border-amber-400 bg-amber-50/40 shadow-sm' : 'border-gray-200 bg-gray-50 opacity-75'
+        }`;
+
+        card.innerHTML = `
+          <div>
+            ${mediaHtml}
+            <h4 class="font-black text-gray-800 text-base leading-snug">${item.name}</h4>
+            <div class="flex items-center justify-between gap-2 mt-2 mb-3">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${
+                canAfford ? 'bg-red-100 text-red-700' : 'bg-gray-200 text-gray-600'
+              }">
+                需要 ${item.cost} 點
+              </span>
+              <span class="text-xs font-bold ${hasStock ? 'text-emerald-700' : 'text-red-500'}">
+                剩餘 ${item.stock} 份
+              </span>
+            </div>
+          </div>
+          <button 
+            onclick="confirmRedeem('${item.id}', '${item.name}', ${item.cost})"
+            ${canAfford ? '' : 'disabled'}
+            class="w-full py-2.5 rounded-xl font-black text-sm transition ${
+              canAfford 
+                ? 'bg-red-600 hover:bg-red-700 text-white shadow cursor-pointer' 
+                : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+            }"
+          >
+            ${btnText}
+          </button>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // 2. 執行獎品兌換 (採用 text/plain POST 跳過 CORS 預檢加速寫入)
+    async function confirmRedeem(rewardId, rewardName, cost) {
+      if (!confirm(`確定要花費 ${cost} 點兌換「${rewardName}」嗎？\n兌換後請列印兌換單至教務處領獎！`)) return;
+
+      setLoading(true);
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'redeem',
+            studentId: currentStudent.id,
+            rewardId: rewardId
+          })
+        });
+        const data = await res.json();
+        setLoading(false);
+
+        if (data.success) {
+          currentStudent.points = data.newPoints;
+          if (studentsCache[currentStudent.id]) {
+            studentsCache[currentStudent.id].points = data.newPoints;
+          }
+          document.getElementById('stuPoints').innerText = data.newPoints;
+
+          const targetReward = rewardList.find(r => r.id === rewardId);
+          if (targetReward && typeof data.newStock === 'number') {
+            targetReward.stock = data.newStock;
+          }
+          renderRewards();
+          openReceiptModal(data.receipt);
+        } else {
+          showAlert('兌換失敗', data.message, '⚠️');
+        }
+      } catch (err) {
+        setLoading(false);
+        showAlert('系統錯誤', err.message, '❌');
+      }
+    }
+
+    function openReceiptModal(receipt) {
+      lastReceipt = receipt;
+      lastReceipt.printed = false;
+
+      document.getElementById('recStuId').innerText = receipt.studentId;
+      document.getElementById('recRewardName').innerText = receipt.rewardName;
+      document.getElementById('recCost').innerText = `-${receipt.cost} 點`;
+      document.getElementById('recRemain').innerText = `${receipt.remainingPoints} 點`;
+
+      const btnNormal = document.getElementById('btnNormalPrint');
+      const btnBle = document.getElementById('btnBlePrint');
+      const notice = document.getElementById('printLimitNotice');
+
+      btnNormal.disabled = false;
+      btnNormal.className = 'py-3 px-3 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl shadow flex items-center justify-center gap-1.5 text-sm transition cursor-pointer';
+      btnNormal.innerHTML = '🖨️ 列印兌換單';
+
+      btnBle.disabled = false;
+      btnBle.className = 'py-3 px-3 bg-amber-500 hover:bg-amber-600 text-red-950 font-black rounded-xl shadow flex items-center justify-center gap-1.5 text-sm transition cursor-pointer';
+      btnBle.innerHTML = '🧾 XP-Q90EC 直印';
+
+      notice.className = 'text-center text-xs font-black text-red-600 bg-red-50 py-1.5 px-2 rounded-lg border border-red-200';
+      notice.innerText = '⚠️ 每張兌換單限列印一次，請確認印表機已就緒再點擊';
+
+      document.getElementById('receiptModal').classList.remove('hidden');
+    }
+
+    function lockPrintButtons() {
+      if (lastReceipt) {
+        lastReceipt.printed = true;
+        if (lastReceipt.receiptNo) {
+          // 背景非同步通知 GAS 標記已列印，不阻塞列印畫面
+          fetch(GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'markPrinted', receiptNo: lastReceipt.receiptNo })
+          }).catch(() => {});
+        }
+      }
+
+      const btnNormal = document.getElementById('btnNormalPrint');
+      const btnBle = document.getElementById('btnBlePrint');
+      const notice = document.getElementById('printLimitNotice');
+
+      btnNormal.disabled = true;
+      btnNormal.className = 'py-3 px-3 bg-gray-300 text-gray-500 font-black rounded-xl flex items-center justify-center gap-1.5 text-sm cursor-not-allowed';
+      btnNormal.innerHTML = '✅ 已完成列印';
+
+      btnBle.disabled = true;
+      btnBle.className = 'py-3 px-3 bg-gray-300 text-gray-500 font-black rounded-xl flex items-center justify-center gap-1.5 text-sm cursor-not-allowed';
+      btnBle.innerHTML = '✅ 已完成出單';
+
+      notice.className = 'text-center text-xs font-black text-emerald-800 bg-emerald-50 py-1.5 px-2 rounded-lg border border-emerald-300';
+      notice.innerText = '🔒 本兌換單已列印完畢，為防止重複領獎已鎖定列印功能';
+    }
+
+    function closeReceiptModal() {
+      if (lastReceipt && !lastReceipt.printed) {
+        if (!confirm('你還沒有列印兌換單喔！確定要直接關閉嗎？\n（關閉後將無法再補印此張兌換單）')) {
+          return;
+        }
+      }
+      lastReceipt = null;
+      document.getElementById('receiptModal').classList.add('hidden');
+    }
+
+    // GitHub 獨立網頁不受 GAS 沙盒限制，直接開啟乾淨列印視窗或 iframe 穩定列印
+    function printReceiptClean() {
+      if (!lastReceipt || lastReceipt.printed) return;
+      lockPrintButtons();
+
+      const oldFrame = document.getElementById('cleanPrintFrame');
+      if (oldFrame) oldFrame.remove();
+
+      const iframe = document.createElement('iframe');
+      iframe.id = 'cleanPrintFrame';
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentWindow.document;
+      doc.open();
+      doc.write(`
+        <!DOCTYPE html>
+        <html lang="zh-TW">
+        <head>
+          <meta charset="UTF-8">
+          <title>聖誕閱讀獎品兌換單</title>
+          <style>
+            @page { size: 58mm auto; margin: 2mm; }
+            body {
+              font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+              width: 52mm;
+              margin: 0 auto;
+              padding: 2mm 0;
+              color: #000;
+              background: #fff;
+              font-size: 12px;
+              line-height: 1.45;
+            }
+            .center { text-align: center; }
+            .title { font-size: 14px; font-weight: 900; white-space: nowrap; margin-top: 2px; }
+            .dashed { border-bottom: 1.5px dashed #000; margin: 6px 0; }
+            .box { border: 2px solid #000; border-radius: 6px; padding: 6px 4px; text-align: center; font-weight: 900; font-size: 12px; margin: 6px 0; }
+            .write-row { font-size: 14px; font-weight: 900; margin: 10px 0; display: flex; align-items: flex-end; }
+            .line { flex: 1; border-bottom: 1.5px solid #000; margin: 0 4px; height: 16px; }
+            .reward-name { font-size: 15px; font-weight: 900; margin: 4px 0; }
+            .stamp-row { display: flex; align-items: flex-end; margin-top: 6px; font-weight: bold; }
+            .footer { text-align: center; font-size: 11px; font-weight: bold; margin-top: 10px; padding-top: 6px; border-top: 1px solid #ccc; }
+          </style>
+        </head>
+        <body>
+          <div class="center">
+            <div style="font-size:11px; font-weight:bold;">桃園市平興國小・圖書推廣活動</div>
+            <div class="title">🎄 聖誕閱讀獎品兌換單 🎄</div>
+          </div>
+          <div class="dashed"></div>
+          <div class="box">
+            ★ 請同學填寫下方資料後 ★<br>
+            持本單至【教務處】兌換獎品
+          </div>
+          <div style="font-size:11px; font-weight:900; margin-top:6px;">✍️ 請用原子筆正楷填寫領獎人資料：</div>
+          <div class="write-row"><span>班 級：</span><span class="line"></span><span>班</span></div>
+          <div class="write-row"><span>座 號：</span><span class="line"></span><span>號</span></div>
+          <div class="write-row"><span>姓 名：</span><span class="line" style="margin-right:0;"></span></div>
+          <div style="font-size:11px; font-weight:bold; margin-top:4px;">系統核對學號：${lastReceipt.studentId}</div>
+          <div class="dashed"></div>
+          <div style="font-size:11px; font-weight:bold;">兌換獎品項目：</div>
+          <div class="reward-name">🎁 ${lastReceipt.rewardName}</div>
+          <div style="font-weight:bold;">扣除點數：-${lastReceipt.cost} 點</div>
+          <div style="font-weight:bold;">剩餘可用點數：${lastReceipt.remainingPoints} 點</div>
+          <div class="dashed"></div>
+          <div class="stamp-row"><span>教務處發放核章：</span><span class="line" style="margin-right:0;"></span></div>
+          <div style="font-weight:bold; margin-top:6px;">狀態：已領取 □</div>
+          <div class="footer">謝謝參與！請繼續閱讀探險！<br>🎄 Merry Christmas!</div>
+        </body>
+        </html>
+      `);
+      doc.close();
+
+      setTimeout(() => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      }, 200);
+    }
+
+    async function printViaBlePrinter() {
+      if (!lastReceipt || lastReceipt.printed) return;
+      if (!navigator.bluetooth) {
+        alert('此瀏覽器不支援網頁藍牙，請改用左側「🖨️ 列印兌換單」透過系統印表機列印！');
+        return;
+      }
+
+      try {
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455']
+        });
+        const server = await device.gatt.connect();
+        const services = await server.getPrimaryServices();
+        let writeChar = null;
+
+        for (const service of services) {
+          const chars = await service.getCharacteristics();
+          for (const char of chars) {
+            if (char.properties.write || char.properties.writeWithoutResponse) {
+              writeChar = char;
+              break;
+            }
+          }
+          if (writeChar) break;
+        }
+
+        if (!writeChar) throw new Error('找不到印表機寫入特徵值');
+        lockPrintButtons();
+
+        const lines = [
+          '\x1B\x40',
+          '\x1B\x61\x01',
+          '桃園市平興國小・圖書推廣活動\n',
+          '\x1B\x45\x01',
+          '*** 聖誕閱讀獎品兌換單 ***\n',
+          '\x1B\x45\x00',
+          '--------------------------------\n',
+          '★ 請同學填寫下方資料後 ★\n',
+          '持本單至【教務處】兌換獎品\n',
+          '--------------------------------\n',
+          '\x1B\x61\x00',
+          '請用原子筆正楷填寫領獎人資料：\n\n',
+          '班  級：______________ 班\n\n',
+          '座  號：______________ 號\n\n',
+          '姓  名：__________________\n\n',
+          `系統核對學號：${lastReceipt.studentId}\n`,
+          '--------------------------------\n',
+          '兌換獎品項目：\n',
+          '\x1B\x45\x01',
+          `【${lastReceipt.rewardName}】\n`,
+          '\x1B\x45\x00',
+          `扣除點數：-${lastReceipt.cost} 點\n`,
+          `剩餘可用點數：${lastReceipt.remainingPoints} 點\n`,
+          '--------------------------------\n',
+          '教務處發放核章：____________\n',
+          '狀態：已領取 □\n\n',
+          '\x1B\x61\x01',
+          '謝謝參與！請繼續閱讀探險！\n',
+          'Merry Christmas!\n\n\n\n',
+          '\x1D\x56\x41\x03'
+        ].join('');
+
+        const encoder = new TextEncoder();
+        const data = encoder.encode(lines);
+        const chunkSize = 100;
+        for (let i = 0; i < data.length; i += chunkSize) {
+          await writeChar.writeValue(data.slice(i, i + chunkSize));
+        }
+
+        alert('已傳送至 XP-Q90EC 列印完成！');
+      } catch (err) {
+        alert('藍牙出單機連線未完成，請改按「🖨️ 列印兌換單」透過 Windows/Mac 驅動程式列印。\n(' + err.message + ')');
+      }
+    }
+
+    function logoutStudent() {
+      stopCamera();
+      currentStudent = null;
+      lastReceipt = null;
+      document.getElementById('studentIdInput').value = '';
+      document.getElementById('dashboardSection').classList.add('hidden');
+      document.getElementById('loginSection').classList.remove('hidden');
+      setTimeout(() => document.getElementById('studentIdInput').focus(), 100);
+    }
+
+    function toggleCamera() {
+      const container = document.getElementById('cameraContainer');
+      if (!container.classList.contains('hidden')) {
+        stopCamera();
+        return;
+      }
+
+      container.classList.remove('hidden');
+      html5QrCode = new Html5Qrcode("reader");
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 140 } },
+        (decodedText) => {
+          stopCamera();
+          document.getElementById('studentIdInput').value = decodedText;
+          handleStudentSearch();
+        },
+        () => {}
+      ).catch(() => {
+        showAlert('無法啟動相機', '請確認瀏覽器已允許相機權限，或改用條碼槍/手動輸入。', '📷');
+        container.classList.add('hidden');
+      });
+    }
+
+    function stopCamera() {
+      const container = document.getElementById('cameraContainer');
+      container.classList.add('hidden');
+      if (html5QrCode && html5QrCode.isScanning) {
+        html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => {});
+      }
+    }
+  </script>
+</body>
+</html>

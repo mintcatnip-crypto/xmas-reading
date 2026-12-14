@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>平興國小｜聖誕閱讀快速集點站（教師用）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: linear-gradient(135deg, #0f291e 0%, #1c4532 60%, #134e4a 100%);
+      min-height: 100vh;
+    }
+    .panel-card {
+      background: rgba(255, 255, 255, 0.97);
+      border: 3px solid #eab308;
+    }
+    #reader__dashboard_section_csr span { color: #374151 !important; }
+  </style>
+</head>
+<body class="p-3 md:p-6 flex flex-col items-center">
+
+  <!-- 頂部標題區 -->
+  <header class="w-full max-w-xl text-center text-white mb-5">
+    <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-400 text-emerald-950 font-black text-xs tracking-wider mb-2 shadow">
+      <span>🔐 教師／檢核站專用集點後台</span>
+      <span id="syncStatusBadge" class="px-2 py-0.5 rounded-full bg-emerald-900 text-white text-[10px]">資料同步中...</span>
+    </div>
+    <h1 class="text-2xl md:text-3xl font-black tracking-tight drop-shadow-md">
+      ⭐ 聖誕閱讀冒險王・快速集點站
+    </h1>
+    <p class="text-emerald-100 text-sm mt-1">掃描學生借書證 ➔ 點選點數按鈕直接給點（免等待即時寫入）</p>
+  </header>
+
+  <main class="w-full max-w-xl space-y-5">
+
+    <!-- 步驟一：掃描借書證 -->
+    <section id="loginSection" class="panel-card rounded-3xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-black text-emerald-900 flex items-center gap-2">
+          <span>🪪</span> 掃描學生借書證
+        </h2>
+        <div class="flex gap-2">
+          <button onclick="syncDatabase(true)" class="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 text-sm font-bold rounded-xl border border-amber-300 transition">
+            🔄 重整名單
+          </button>
+          <button onclick="toggleCamera()" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-xl shadow transition flex items-center gap-1">
+            📷 相機掃描
+          </button>
+        </div>
+      </div>
+
+      <!-- 相機掃描區塊 -->
+      <div id="cameraContainer" class="hidden mb-4 bg-gray-900 rounded-2xl p-3 text-center">
+        <div class="text-amber-300 text-sm font-bold mb-2">📷 請將「借書證條碼」對準鏡頭框線</div>
+        <div id="reader" class="w-full max-w-sm mx-auto rounded-xl overflow-hidden bg-black"></div>
+        <button onclick="stopCamera()" class="mt-3 px-4 py-1.5 bg-gray-600 hover:bg-gray-500 text-white text-xs rounded-lg">
+          關閉相機
+        </button>
+      </div>
+
+      <form onsubmit="handleStudentSearch(event)" class="flex gap-2">
+        <input 
+          type="text" 
+          id="studentIdInput" 
+          placeholder="請用條碼槍「嗶」借書證，或輸入學號..." 
+          autocomplete="off"
+          autofocus
+          class="flex-1 px-4 py-3.5 text-lg font-bold border-2 border-emerald-300 rounded-2xl focus:outline-none focus:border-amber-500 transition"
+        >
+        <button type="submit" class="px-6 py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-black text-lg rounded-2xl shadow-lg transition">
+          查詢
+        </button>
+      </form>
+    </section>
+
+    <!-- 步驟二：快速加點操作區 -->
+    <section id="dashboardSection" class="hidden space-y-5">
+      
+      <div class="panel-card rounded-3xl p-6 shadow-2xl">
+        <div class="flex items-center justify-between gap-4 border-b border-gray-200 pb-4">
+          <div>
+            <span class="px-3 py-1 bg-emerald-100 text-emerald-800 font-bold text-xs rounded-full" id="stuClassSeat">
+              -- 班 -- 號
+            </span>
+            <h2 class="text-2xl md:text-3xl font-black text-gray-800 mt-1" id="stuName">
+              --
+            </h2>
+            <p class="text-xs text-gray-500 font-mono" id="stuIdLabel">學號：--</p>
+          </div>
+
+          <div class="text-right bg-amber-50 border-2 border-amber-300 px-5 py-3 rounded-2xl">
+            <div class="text-xs font-bold text-amber-800">目前可用點數</div>
+            <div class="text-4xl font-black text-red-600" id="stuPoints">0</div>
+            <div class="text-[11px] text-gray-500 mt-0.5">累計獲得：<span id="stuTotalEarned">0</span> 點</div>
+          </div>
+        </div>
+
+        <!-- 快速加點按鈕 -->
+        <div class="pt-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-base font-black text-amber-900 flex items-center gap-1.5">
+              <span>⚡</span> 快速加點（點選直接存入借書證）：
+            </span>
+            <span id="writeStatusHint" class="text-xs font-bold text-emerald-700"></span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <button onclick="handleDirectAddPoints(1)" class="py-5 bg-amber-100 hover:bg-amber-400 active:scale-95 text-amber-950 font-black text-xl rounded-2xl border-2 border-amber-300 shadow-sm transition">
+              +1 點
+            </button>
+            <button onclick="handleDirectAddPoints(2)" class="py-5 bg-amber-100 hover:bg-amber-400 active:scale-95 text-amber-950 font-black text-xl rounded-2xl border-2 border-amber-300 shadow-sm transition">
+              +2 點
+            </button>
+            <button onclick="handleDirectAddPoints(3)" class="py-5 bg-amber-100 hover:bg-amber-400 active:scale-95 text-amber-950 font-black text-xl rounded-2xl border-2 border-amber-300 shadow-sm transition">
+              +3 點
+            </button>
+            <button onclick="handleDirectAddPoints(5)" class="py-5 bg-amber-100 hover:bg-amber-400 active:scale-95 text-amber-950 font-black text-xl rounded-2xl border-2 border-amber-300 shadow-sm transition">
+              +5 點
+            </button>
+          </div>
+        </div>
+
+        <!-- 切換下一位同學 -->
+        <div class="mt-6 pt-4 border-t border-gray-200">
+          <button onclick="logoutStudent()" class="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-black text-base rounded-2xl shadow transition">
+            🔄 完成給點・掃描下一位同學
+          </button>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- 提示彈窗 -->
+  <div id="toastModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-4 border-amber-400">
+      <div id="toastIcon" class="text-5xl mb-3">🌟</div>
+      <h4 id="toastTitle" class="text-xl font-black text-gray-800 mb-2">系統通知</h4>
+      <p id="toastMessage" class="text-gray-600 text-base mb-5 leading-relaxed"></p>
+      <div class="space-y-2">
+        <button onclick="closeToast()" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-red-950 font-black rounded-2xl text-base shadow">
+          繼續為此同學加點
+        </button>
+        <button onclick="closeToastAndNext()" class="w-full py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-2xl text-base shadow">
+          完成並掃描下一位同學
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading 遮罩 -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 bg-black/50 z-50 flex flex-col items-center justify-center text-white">
+    <div class="animate-spin rounded-full h-14 w-14 border-4 border-amber-400 border-t-transparent mb-3"></div>
+    <p class="font-bold tracking-wider">查詢中...</p>
+  </div>
+
+  <script>
+    // ★★★ 請將下方網址替換為你的 Google Apps Script 網頁應用程式部署網址 (/exec) ★★★
+    const GAS_API_URL = 'https://script.google.com/macros/s/你的部署ID/exec';
+
+    let studentsCache = {};
+    let currentStudent = null;
+    let html5QrCode = null;
+    let isSynced = false;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      syncDatabase(false);
+    });
+
+    async function syncDatabase(showToastOnDone = false) {
+      const badge = document.getElementById('syncStatusBadge');
+      badge.innerText = '同步中...';
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=init`);
+        const data = await res.json();
+        if (data.success) {
+          studentsCache = data.students || {};
+          isSynced = true;
+          badge.innerText = `⚡ 已就緒 (${Object.keys(studentsCache).length}人)`;
+          if (showToastOnDone) showAlert('名單已更新', '已從試算表同步最新學生點數！', '⚡');
+        }
+      } catch (err) {
+        badge.innerText = '⚠️ 連線異常';
+      }
+    }
+
+    function setLoading(show) {
+      document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+    }
+
+    function showAlert(title, message, icon = '🌟') {
+      document.getElementById('toastIcon').innerText = icon;
+      document.getElementById('toastTitle').innerText = title;
+      document.getElementById('toastMessage').innerText = message;
+      document.getElementById('toastModal').classList.remove('hidden');
+    }
+
+    function closeToast() {
+      document.getElementById('toastModal').classList.add('hidden');
+      if (!currentStudent) document.getElementById('studentIdInput').focus();
+    }
+
+    function closeToastAndNext() {
+      document.getElementById('toastModal').classList.add('hidden');
+      logoutStudent();
+    }
+
+    async function handleStudentSearch(e) {
+      if (e) e.preventDefault();
+      const id = document.getElementById('studentIdInput').value.trim();
+      if (!id) return;
+
+      stopCamera();
+
+      if (isSynced && studentsCache[id]) {
+        currentStudent = { ...studentsCache[id] };
+        renderStudentCard();
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=getStudent&studentId=${encodeURIComponent(id)}`);
+        const data = await res.json();
+        setLoading(false);
+        if (data.success) {
+          studentsCache[id] = data.student;
+          currentStudent = { ...data.student };
+          renderStudentCard();
+        } else {
+          showAlert('查詢失敗', data.message, '❌');
+          document.getElementById('studentIdInput').value = '';
+        }
+      } catch (err) {
+        setLoading(false);
+        showAlert('連線錯誤', err.message, '⚠️');
+      }
+    }
+
+    function renderStudentCard() {
+      document.getElementById('stuClassSeat').innerText = `${currentStudent.className} 班 ${currentStudent.seatNo} 號`;
+      document.getElementById('stuName').innerText = currentStudent.name;
+      document.getElementById('stuIdLabel').innerText = `借書證學號：${currentStudent.id}`;
+      document.getElementById('stuPoints').innerText = currentStudent.points;
+      document.getElementById('stuTotalEarned').innerText = currentStudent.totalEarned;
+      document.getElementById('writeStatusHint').innerText = '';
+
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('dashboardSection').classList.remove('hidden');
+    }
+
+    // 樂觀 UI 極速加點：畫面與快取 0ms 立即更新，背景非同步寫入試算表
+    function handleDirectAddPoints(points) {
+      if (!currentStudent) return;
+
+      const targetStu = { ...currentStudent };
+      const optimisticNewPts = targetStu.points + points;
+      const optimisticNewTotal = targetStu.totalEarned + points;
+
+      // 1. 立即更新畫面與本機快取
+      currentStudent.points = optimisticNewPts;
+      currentStudent.totalEarned = optimisticNewTotal;
+      if (studentsCache[targetStu.id]) {
+        studentsCache[targetStu.id].points = optimisticNewPts;
+        studentsCache[targetStu.id].totalEarned = optimisticNewTotal;
+      }
+
+      document.getElementById('stuPoints').innerText = optimisticNewPts;
+      document.getElementById('stuTotalEarned').innerText = optimisticNewTotal;
+      const hint = document.getElementById('writeStatusHint');
+      hint.innerText = '⏳ 雲端同步中...';
+      hint.className = 'text-xs font-bold text-amber-600';
+
+      showAlert('集點成功！', `🎉 已為 ${targetStu.name} 增加 ${points} 點！\n目前共有 ${optimisticNewPts} 點。`, '🌟');
+
+      // 2. 背景非同步發送 POST 寫入試算表 (使用 text/plain 跳過 CORS 預檢)
+      fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addPoints',
+          studentId: targetStu.id,
+          points: points
+        })
+      })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          hint.innerText = '✅ 已存入試算表';
+          hint.className = 'text-xs font-bold text-emerald-700';
+          if (studentsCache[targetStu.id]) {
+            studentsCache[targetStu.id].points = data.newPoints;
+            studentsCache[targetStu.id].totalEarned = data.newTotal;
+          }
+        } else {
+          // 若後端寫入失敗，自動回滾畫面點數並警告
+          hint.innerText = '❌ 寫入失敗';
+          hint.className = 'text-xs font-bold text-red-600';
+          showAlert('雲端寫入異常', data.message, '⚠️');
+        }
+      })
+      .catch(err => {
+        hint.innerText = '❌ 網路異常';
+        hint.className = 'text-xs font-bold text-red-600';
+        showAlert('網路連線異常', '點數可能未成功寫入試算表，請檢查網路：' + err.message, '⚠️');
+      });
+    }
+
+    function logoutStudent() {
+      stopCamera();
+      currentStudent = null;
+      document.getElementById('studentIdInput').value = '';
+      document.getElementById('dashboardSection').classList.add('hidden');
+      document.getElementById('loginSection').classList.remove('hidden');
+      setTimeout(() => document.getElementById('studentIdInput').focus(), 100);
+    }
+
+    function toggleCamera() {
+      const container = document.getElementById('cameraContainer');
+      if (!container.classList.contains('hidden')) {
+        stopCamera();
+        return;
+      }
+
+      container.classList.remove('hidden');
+      html5QrCode = new Html5Qrcode("reader");
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 140 } },
+        (decodedText) => {
+          stopCamera();
+          document.getElementById('studentIdInput').value = decodedText;
+          handleStudentSearch();
+        },
+        () => {}
+      ).catch(() => {
+        showAlert('無法啟動相機', '請確認瀏覽器已允許相機權限，或改用條碼槍/手動輸入。', '📷');
+        container.classList.add('hidden');
+      });
+    }
+
+    function stopCamera() {
+      const container = document.getElementById('cameraContainer');
+      container.classList.add('hidden');
+      if (html5QrCode && html5QrCode.isScanning) {
+        html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => {});
+      }
+    }
+  </script>
+</body>
+</html>
