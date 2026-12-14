@@ -26,11 +26,18 @@
 </head>
 <body class="p-3 md:p-6 flex flex-col items-center">
 
-  <!-- 頂部標題區 -->
+  <!-- 頂部標題與硬體狀態列 -->
   <header class="w-full max-w-2xl text-center text-white mb-5">
-    <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-500 text-red-950 font-black text-xs tracking-wider mb-2 shadow">
-      <span>🎅 PINGXING LIBRARY CHRISTMAS EVENT</span>
-      <span id="syncStatusBadge" class="px-2 py-0.5 rounded-full bg-emerald-800 text-white text-[10px]">資料同步中...</span>
+    <div class="flex flex-wrap items-center justify-center gap-2 mb-2">
+      <span class="px-3.5 py-1 rounded-full bg-amber-500 text-red-950 font-black text-xs tracking-wider shadow">
+        🎅 PINGXING LIBRARY CHRISTMAS EVENT
+      </span>
+      <span id="syncStatusBadge" class="px-3 py-1 rounded-full bg-emerald-800 text-white font-bold text-xs shadow">
+        資料同步中...
+      </span>
+      <button type="button" onclick="connectBlePrinter(true)" id="bleStatusBtn" class="px-3.5 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow transition flex items-center gap-1 cursor-pointer">
+        🔵 點此連線 XP-Q90EC
+      </button>
     </div>
     <h1 class="text-2xl md:text-4xl font-black tracking-tight drop-shadow-md">
       🎄 聖誕閱讀冒險王・查點與兌換站
@@ -48,10 +55,10 @@
           <span>🪪</span> 掃描借書證查詢點數與兌換
         </h2>
         <div class="flex gap-2">
-          <button onclick="syncDatabase(true)" title="重新同步最新點數與庫存" class="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 text-sm font-bold rounded-xl border border-amber-300 transition">
+          <button type="button" onclick="syncDatabase(true)" title="重新同步最新點數與庫存" class="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 text-sm font-bold rounded-xl border border-amber-300 transition">
             🔄 重整資料
           </button>
-          <button onclick="toggleCamera()" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-xl shadow transition flex items-center gap-1">
+          <button type="button" onclick="toggleCamera()" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-xl shadow transition flex items-center gap-1">
             📷 相機掃描
           </button>
         </div>
@@ -61,7 +68,7 @@
       <div id="cameraContainer" class="hidden mb-4 bg-gray-900 rounded-2xl p-3 text-center">
         <div class="text-amber-300 text-sm font-bold mb-2">📷 請將「借書證條碼」對準鏡頭框線</div>
         <div id="reader" class="w-full max-w-sm mx-auto rounded-xl overflow-hidden bg-black"></div>
-        <button onclick="stopCamera()" class="mt-3 px-4 py-1.5 bg-gray-600 hover:bg-gray-500 text-white text-xs rounded-lg">
+        <button type="button" onclick="stopCamera()" class="mt-3 px-4 py-1.5 bg-gray-600 hover:bg-gray-500 text-white text-xs rounded-lg">
           關閉相機
         </button>
       </div>
@@ -107,7 +114,7 @@
 
         <div class="mt-4 pt-3 border-t border-gray-200 flex justify-between items-center">
           <span class="text-xs text-gray-500">查完點數或兌換完畢請記得登出</span>
-          <button onclick="logoutStudent()" class="px-4 py-1.5 bg-gray-100 hover:bg-red-100 text-gray-700 hover:text-red-700 font-bold text-xs rounded-xl transition">
+          <button type="button" onclick="logoutStudent()" class="px-4 py-1.5 bg-gray-100 hover:bg-red-100 text-gray-700 hover:text-red-700 font-bold text-xs rounded-xl transition">
             🔄 切換下一位同學（完成登出）
           </button>
         </div>
@@ -131,7 +138,7 @@
     </section>
   </main>
 
-  <!-- 獎品兌換單 Modal (直接套印班級座號姓名、無系統核對學號、僅保留單一 USB 列印按鈕) -->
+  <!-- 獎品兌換單 Modal (直接套印班級座號姓名、無系統核對學號、支援 BLE 藍牙直印與 USB 驅動列印) -->
   <div id="receiptModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border-4 border-red-600">
       
@@ -192,15 +199,20 @@
         </div>
       </div>
 
-      <!-- 操作按鈕區 (僅保留單一列印兌換單按鈕，列印一次後立即鎖定) -->
+      <!-- 操作按鈕區 (支援藍牙直印與 USB 驅動列印，任按一種即鎖定) -->
       <div class="no-print mt-4 space-y-2">
         <div id="printLimitNotice" class="text-center text-xs font-black text-red-600 bg-red-50 py-1.5 px-2 rounded-lg border border-red-200">
-          ⚠️ 每張兌換單限列印一次，請確認印表機已就緒再點擊
+          ⚠️ 每張兌換單限列印一次，請選擇出單方式
         </div>
-        <button id="btnNormalPrint" onclick="printReceiptClean()" class="w-full py-3.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl shadow flex items-center justify-center gap-2 text-base transition cursor-pointer">
-          🖨️ 列印兌換單
-        </button>
-        <button onclick="closeReceiptModal()" class="w-full py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-sm">
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="btnBlePrint" onclick="printViaBleXpQ90ec()" class="py-3.5 px-3 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl shadow flex items-center justify-center gap-1.5 text-sm transition cursor-pointer">
+            🧾 藍牙直印 (XP-Q90EC)
+          </button>
+          <button type="button" id="btnNormalPrint" onclick="printReceiptClean()" class="py-3.5 px-3 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl shadow flex items-center justify-center gap-1.5 text-sm transition cursor-pointer">
+            🖨️ USB 驅動列印
+          </button>
+        </div>
+        <button type="button" onclick="closeReceiptModal()" class="w-full py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl text-sm">
           完成並關閉視窗
         </button>
       </div>
@@ -213,8 +225,8 @@
     <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-4 border-amber-400">
       <div id="toastIcon" class="text-5xl mb-3">🎄</div>
       <h4 id="toastTitle" class="text-xl font-black text-gray-800 mb-2">系統通知</h4>
-      <p id="toastMessage" class="text-gray-600 text-base mb-5 leading-relaxed"></p>
-      <button onclick="closeToast()" class="w-full py-3 snow-badge text-white font-black rounded-2xl text-lg shadow">
+      <p id="toastMessage" class="text-gray-600 text-base mb-5 leading-relaxed whitespace-pre-line"></p>
+      <button type="button" onclick="closeToast()" class="w-full py-3 snow-badge text-white font-black rounded-2xl text-lg shadow">
         我知道了
       </button>
     </div>
@@ -228,7 +240,7 @@
 
   <script>
     // ★★★ 請將下方網址替換為你的 Google Apps Script 網頁應用程式部署網址 (/exec) ★★★
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyspQFfk7R6uL7zPRyg0XhWHwbZeeSKOURDrH9t8O_t8kVTr2RPuEAtn2SA8DzMBDuV/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/你的部署ID/exec';
 
     let studentsCache = {};
     let rewardList = [];
@@ -237,14 +249,62 @@
     let html5QrCode = null;
     let isSynced = false;
 
+    // BLE 藍牙出單機快取物件 (保持連線，免每次重新配對)
+    let bleDevice = null;
+    let bleWriteChar = null;
+
+    // ================= 瀏覽器原生 Big5 編碼器 (不依賴外部 CDN、直接對應台灣版 XP-Q90EC) =================
+    let big5EncodeMap = null;
+    function initBig5Encoder() {
+      if (big5EncodeMap) return;
+      big5EncodeMap = new Map();
+      const decoder = new TextDecoder('big5');
+      const buf = new Uint8Array(2);
+      for (let hi = 0x81; hi <= 0xFE; hi++) {
+        for (let lo = 0x40; lo <= 0xFE; lo++) {
+          if (lo === 0x7F) continue;
+          buf[0] = hi;
+          buf[1] = lo;
+          const ch = decoder.decode(buf);
+          if (ch && ch !== '\uFFFD' && !big5EncodeMap.has(ch)) {
+            big5EncodeMap.set(ch, [hi, lo]);
+          }
+        }
+      }
+    }
+
+    function encodeToBig5Bytes(str) {
+      initBig5Encoder();
+      const bytes = [];
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        const code = ch.charCodeAt(0);
+
+        if (code < 0x80) {
+          bytes.push(code);
+          continue;
+        }
+
+        const pair = big5EncodeMap.get(ch);
+        if (pair) {
+          bytes.push(pair[0], pair[1]);
+        } else {
+          // 遇到 Big5 未收錄的符號時補全形空格，避免雙位元組錯位
+          bytes.push(0xA1, 0x40);
+        }
+      }
+      return new Uint8Array(bytes);
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      initBig5Encoder();
       syncDatabase(false);
     });
 
     async function syncDatabase(showToastOnDone = false) {
       const badge = document.getElementById('syncStatusBadge');
       badge.innerText = '同步中...';
-      badge.className = 'px-2 py-0.5 rounded-full bg-amber-700 text-white text-[10px]';
+      badge.className = 'px-3 py-1 rounded-full bg-amber-700 text-white font-bold text-xs shadow';
 
       try {
         const res = await fetch(`${GAS_API_URL}?action=init`);
@@ -254,7 +314,7 @@
           rewardList = data.rewards || [];
           isSynced = true;
           badge.innerText = `⚡ 已就緒 (${Object.keys(studentsCache).length}人)`;
-          badge.className = 'px-2 py-0.5 rounded-full bg-emerald-800 text-white text-[10px]';
+          badge.className = 'px-3 py-1 rounded-full bg-emerald-800 text-white font-bold text-xs shadow';
           if (currentStudent && studentsCache[currentStudent.id]) {
             currentStudent = studentsCache[currentStudent.id];
             renderDashboard();
@@ -263,7 +323,7 @@
         }
       } catch (err) {
         badge.innerText = '⚠️ 離線/連線異常';
-        badge.className = 'px-2 py-0.5 rounded-full bg-red-800 text-white text-[10px]';
+        badge.className = 'px-3 py-1 rounded-full bg-red-800 text-white font-bold text-xs shadow';
       }
     }
 
@@ -390,6 +450,7 @@
             </div>
           </div>
           <button 
+            type="button"
             onclick="confirmRedeem('${item.id}', '${item.name}', ${item.cost})"
             ${canAfford ? '' : 'disabled'}
             class="w-full py-2.5 rounded-xl font-black text-sm transition ${
@@ -448,7 +509,6 @@
       lastReceipt = receipt;
       lastReceipt.printed = false;
 
-      // 直接套印學生班級、座號、姓名
       document.getElementById('recClass').innerText = receipt.className || currentStudent.className || '--';
       document.getElementById('recSeat').innerText = receipt.seatNo || currentStudent.seatNo || '--';
       document.getElementById('recStuName').innerText = receipt.studentName || currentStudent.name || '--';
@@ -457,15 +517,20 @@
       document.getElementById('recCost').innerText = `-${receipt.cost} 點`;
       document.getElementById('recRemain').innerText = `${receipt.remainingPoints} 點`;
 
+      const btnBle = document.getElementById('btnBlePrint');
       const btnNormal = document.getElementById('btnNormalPrint');
       const notice = document.getElementById('printLimitNotice');
 
+      btnBle.disabled = false;
+      btnBle.className = 'py-3.5 px-3 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl shadow flex items-center justify-center gap-1.5 text-sm transition cursor-pointer';
+      btnBle.innerHTML = '🧾 藍牙直印 (XP-Q90EC)';
+
       btnNormal.disabled = false;
-      btnNormal.className = 'w-full py-3.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl shadow flex items-center justify-center gap-2 text-base transition cursor-pointer';
-      btnNormal.innerHTML = '🖨️ 列印兌換單';
+      btnNormal.className = 'py-3.5 px-3 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl shadow flex items-center justify-center gap-1.5 text-sm transition cursor-pointer';
+      btnNormal.innerHTML = '🖨️ USB 驅動列印';
 
       notice.className = 'text-center text-xs font-black text-red-600 bg-red-50 py-1.5 px-2 rounded-lg border border-red-200';
-      notice.innerText = '⚠️ 每張兌換單限列印一次，請確認印表機已就緒再點擊';
+      notice.innerText = '⚠️ 每張兌換單限列印一次，請選擇出單方式';
 
       document.getElementById('receiptModal').classList.remove('hidden');
     }
@@ -482,11 +547,16 @@
         }
       }
 
+      const btnBle = document.getElementById('btnBlePrint');
       const btnNormal = document.getElementById('btnNormalPrint');
       const notice = document.getElementById('printLimitNotice');
 
+      btnBle.disabled = true;
+      btnBle.className = 'py-3.5 px-3 bg-gray-300 text-gray-500 font-black rounded-xl flex items-center justify-center gap-1.5 text-sm cursor-not-allowed';
+      btnBle.innerHTML = '✅ 已完成出單';
+
       btnNormal.disabled = true;
-      btnNormal.className = 'w-full py-3.5 px-4 bg-gray-300 text-gray-500 font-black rounded-xl flex items-center justify-center gap-2 text-base cursor-not-allowed';
+      btnNormal.className = 'py-3.5 px-3 bg-gray-300 text-gray-500 font-black rounded-xl flex items-center justify-center gap-1.5 text-sm cursor-not-allowed';
       btnNormal.innerHTML = '✅ 已完成列印';
 
       notice.className = 'text-center text-xs font-black text-emerald-800 bg-emerald-50 py-1.5 px-2 rounded-lg border border-emerald-300';
@@ -503,7 +573,158 @@
       document.getElementById('receiptModal').classList.add('hidden');
     }
 
-    // 透過 USB 連接電腦的 XP-Q90EC (58mm) 列印兌換單（直接套印班級座號姓名，點擊即鎖定）
+    // ================= 方式 A：BLE 藍牙直連 XP-Q90EC (台灣版原生 Big5 硬體字庫直印) =================
+    function updateBleStatusBadge(connected, deviceName = '') {
+      const btn = document.getElementById('bleStatusBtn');
+      if (connected) {
+        btn.innerHTML = `🟢 已連線：${deviceName || 'XP-Q90EC'}`;
+        btn.className = 'px-3.5 py-1 rounded-full bg-emerald-700 text-white font-black text-xs shadow flex items-center gap-1 cursor-pointer';
+      } else {
+        btn.innerHTML = '🔵 點此連線 XP-Q90EC';
+        btn.className = 'px-3.5 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow transition flex items-center gap-1 cursor-pointer';
+      }
+    }
+
+    async function connectBlePrinter(showAlertOnSuccess = false) {
+      if (!navigator.bluetooth) {
+        showAlert(
+          '瀏覽器不支援網頁藍牙',
+          '請使用 Google Chrome 或 Microsoft Edge 瀏覽器開啟此網頁（並確認電腦藍牙已開啟），或改用右側「🖨️ USB 驅動列印」。',
+          '🔵'
+        );
+        return false;
+      }
+
+      try {
+        if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected && bleWriteChar) {
+          updateBleStatusBadge(true, bleDevice.name);
+          if (showAlertOnSuccess) showAlert('出單機已就緒', `目前已連線至 ${bleDevice.name || 'XP-Q90EC'}！`, '🟢');
+          return true;
+        }
+
+        bleDevice = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [
+            '000018f0-0000-1000-8000-00805f9b34fb',
+            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+            'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+            '0000ff00-0000-1000-8000-00805f9b34fb'
+          ]
+        });
+
+        bleDevice.addEventListener('gattserverdisconnected', () => {
+          bleWriteChar = null;
+          updateBleStatusBadge(false);
+        });
+
+        const server = await bleDevice.gatt.connect();
+        const services = await server.getPrimaryServices();
+        bleWriteChar = null;
+
+        for (const service of services) {
+          const chars = await service.getCharacteristics();
+          for (const char of chars) {
+            if (char.properties.write || char.properties.writeWithoutResponse) {
+              bleWriteChar = char;
+              break;
+            }
+          }
+          if (bleWriteChar) break;
+        }
+
+        if (!bleWriteChar) throw new Error('找不到印表機寫入通道');
+
+        updateBleStatusBadge(true, bleDevice.name);
+        if (showAlertOnSuccess) {
+          showAlert('藍牙連線成功', `已成功連線 ${bleDevice.name || 'XP-Q90EC'}！\n接下來兌換獎品可直接一鍵出單。`, '🟢');
+        }
+        return true;
+      } catch (err) {
+        updateBleStatusBadge(false);
+        if (err.name !== 'NotFoundError') {
+          showAlert('藍牙連線失敗', err.message, '⚠️');
+        }
+        return false;
+      }
+    }
+
+    async function printViaBleXpQ90ec() {
+      if (!lastReceipt || lastReceipt.printed) return;
+
+      if (!bleDevice || !bleDevice.gatt || !bleDevice.gatt.connected || !bleWriteChar) {
+        const ok = await connectBlePrinter(false);
+        if (!ok) return;
+      }
+
+      try {
+        lockPrintButtons();
+
+        const stuClass = lastReceipt.className || currentStudent.className || '';
+        const stuSeat = lastReceipt.seatNo || currentStudent.seatNo || '';
+        const stuName = lastReceipt.studentName || currentStudent.name || '';
+
+        const textContent = [
+          '\x1B\x40',       // 初始化印表機
+          '\x1B\x61\x01',   // 置中對齊
+          '桃園市平興國小・圖書推廣活動\n',
+          '\x1D\x21\x01',   // 倍高字體
+          '\x1B\x45\x01',   // 加粗
+          '聖誕閱讀獎品兌換單\n',
+          '\x1D\x21\x00',
+          '\x1B\x45\x00',
+          '--------------------------------\n',
+          '\x1B\x45\x01',
+          '★ 請確認下方領獎人資料後 ★\n',
+          '持本單至【教務處】兌換獎品\n',
+          '\x1B\x45\x00',
+          '--------------------------------\n',
+          '\x1B\x61\x00',   // 靠左對齊
+          '領獎人資料：\n',
+          '\x1D\x21\x01',   // 倍高放大顯示班級座號姓名
+          `班  級：${stuClass} 班\n`,
+          `座  號：${stuSeat} 號\n`,
+          `姓  名：${stuName}\n`,
+          '\x1D\x21\x00',
+          '--------------------------------\n',
+          '兌換獎品項目：\n',
+          '\x1D\x21\x01',
+          '\x1B\x45\x01',
+          `【${lastReceipt.rewardName}】\n`,
+          '\x1D\x21\x00',
+          '\x1B\x45\x00',
+          `扣除點數：-${lastReceipt.cost} 點\n`,
+          `剩餘可用點數：${lastReceipt.remainingPoints} 點\n`,
+          '--------------------------------\n',
+          '教務處發放核章：____________\n',
+          '狀態：已領取 □\n\n',
+          '\x1B\x61\x01',   // 置中頁尾
+          '謝謝參與！請繼續閱讀探險！\n',
+          'Merry Christmas!\n\n\n\n',
+          '\x1D\x56\x41\x03' // 自動切紙
+        ].join('');
+
+        const payload = encodeToBig5Bytes(textContent);
+
+        const chunkSize = 80;
+        for (let i = 0; i < payload.length; i += chunkSize) {
+          const chunk = payload.slice(i, i + chunkSize);
+          if (bleWriteChar.properties.writeWithoutResponse) {
+            await bleWriteChar.writeValueWithoutResponse(chunk);
+          } else {
+            await bleWriteChar.writeValue(chunk);
+          }
+          await new Promise(r => setTimeout(r, 20));
+        }
+
+        showAlert('出單成功', '已透過藍牙傳送至 XP-Q90EC 列印完成！', '🧾');
+      } catch (err) {
+        bleWriteChar = null;
+        updateBleStatusBadge(false);
+        showAlert('藍牙傳送中斷', '請確認出單機電源與距離後，重新點擊「藍牙直印」或改用「USB 驅動列印」：\n' + err.message, '⚠️');
+      }
+    }
+
+    // ================= 方式 B：USB 驅動程式網頁列印 (58mm 專屬排版) =================
     function printReceiptClean() {
       if (!lastReceipt || lastReceipt.printed) return;
       lockPrintButtons();
