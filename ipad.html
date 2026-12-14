@@ -8,8 +8,6 @@
   <title>平興國小｜聖誕閱讀冒險王（iPad 前鏡頭 + BLE 出單版）</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
-  <!-- 載入繁體中文 Big5 轉碼器，確保 XP-Q90EC 硬體字庫印出清晰正體中文不亂碼 -->
-  <script src="https://cdn.jsdelivr.net/npm/iconv-lite-umd@0.6.8/lib/iconv-lite-umd.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
   <style>
     body {
@@ -248,7 +246,7 @@
 
   <script>
     // ★★★ 請將下方網址替換為你的 Google Apps Script 網頁應用程式部署網址 (/exec) ★★★
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyspQFfk7R6uL7zPRyg0XhWHwbZeeSKOURDrH9t8O_t8kVTr2RPuEAtn2SA8DzMBDuV/exec/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/你的部署ID/exec';
 
     let studentsCache = {};
     let rewardList = [];
@@ -261,7 +259,52 @@
     let bleDevice = null;
     let bleWriteChar = null;
 
+    // 預先建立原生 Big5 編碼表，確保點擊列印時 0ms 立即送出
+    let big5EncodeMap = null;
+    function initBig5Encoder() {
+      if (big5EncodeMap) return;
+      big5EncodeMap = new Map();
+      const decoder = new TextDecoder('big5');
+      const buf = new Uint8Array(2);
+      for (let hi = 0x81; hi <= 0xFE; hi++) {
+        for (let lo = 0x40; lo <= 0xFE; lo++) {
+          if (lo === 0x7F) continue;
+          buf[0] = hi;
+          buf[1] = lo;
+          const ch = decoder.decode(buf);
+          if (ch && ch !== '\uFFFD' && !big5EncodeMap.has(ch)) {
+            big5EncodeMap.set(ch, [hi, lo]);
+          }
+        }
+      }
+    }
+
+    function encodeToBig5Bytes(str) {
+      initBig5Encoder();
+      const bytes = [];
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        const code = ch.charCodeAt(0);
+
+        // ASCII 控制碼與英數字直接保留 1 byte
+        if (code < 0x80) {
+          bytes.push(code);
+          continue;
+        }
+
+        const pair = big5EncodeMap.get(ch);
+        if (pair) {
+          bytes.push(pair[0], pair[1]);
+        } else {
+          // 遇到 Big5 未收錄的符號時補全形空格，避免雙位元組錯位
+          bytes.push(0xA1, 0x40);
+        }
+      }
+      return new Uint8Array(bytes);
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      initBig5Encoder();
       syncDatabase(false);
     });
 
@@ -527,7 +570,7 @@
       document.getElementById('receiptModal').classList.add('hidden');
     }
 
-    // ================= BLE 藍牙直連 XP-Q90EC 硬體字元列印模組 =================
+    // ================= BLE 藍牙直連 XP-Q90EC (台灣版原生 Big5 硬體字庫直印) =================
     function updateBleStatusBadge(connected, deviceName = '') {
       const btn = document.getElementById('bleStatusBtn');
       if (connected) {
@@ -550,7 +593,6 @@
       }
 
       try {
-        // 若已連線且 GATT 仍處於連接狀態，直接沿用
         if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected && bleWriteChar) {
           updateBleStatusBadge(true, bleDevice.name);
           if (showAlertOnSuccess) showAlert('出單機已就緒', `目前已連線至 ${bleDevice.name || 'XP-Q90EC'}！`, '🟢');
@@ -603,41 +645,30 @@
       }
     }
 
-    // 文字編碼 helper：優先轉為 Big5 供熱感應硬體字庫直印
-    function encodeForThermalPrinter(text) {
-      if (window.iconv && window.iconv.encodingExists('big5')) {
-        return window.iconv.encode(text, 'big5');
-      }
-      return new TextEncoder().encode(text);
-    }
-
     async function printViaBleXpQ90ec() {
       if (!lastReceipt || lastReceipt.printed) return;
 
-      // 若尚未連線，先自動喚起藍牙配對
       if (!bleDevice || !bleDevice.gatt || !bleDevice.gatt.connected || !bleWriteChar) {
         const ok = await connectBlePrinter(false);
         if (!ok) return;
       }
 
       try {
-        // 準備印出前立即鎖定按鈕，防重複列印
         lockPrintButtons();
 
         const stuClass = lastReceipt.className || currentStudent.className || '';
         const stuSeat = lastReceipt.seatNo || currentStudent.seatNo || '';
         const stuName = lastReceipt.studentName || currentStudent.name || '';
 
-        // 組合 ESC/POS 硬體字元指令 (58mm 紙寬)
+        // 台灣版 XP-Q90EC 標準 Big5 ESC/POS 指令（不加 \x1C\x26 保持預設 Big5 繁體字庫）
         const textContent = [
           '\x1B\x40',       // 初始化印表機
-          '\x1C\x26',       // 進入漢字模式 (FS &)
           '\x1B\x61\x01',   // 置中對齊
           '桃園市平興國小・圖書推廣活動\n',
           '\x1D\x21\x01',   // 倍高字體
           '\x1B\x45\x01',   // 加粗
           '聖誕閱讀獎品兌換單\n',
-          '\x1D\x21\x00',   // 恢復標準字體
+          '\x1D\x21\x00',
           '\x1B\x45\x00',
           '--------------------------------\n',
           '\x1B\x45\x01',
@@ -670,9 +701,8 @@
           '\x1D\x56\x41\x03' // 自動切紙
         ].join('');
 
-        const payload = encodeForThermalPrinter(textContent);
+        const payload = encodeToBig5Bytes(textContent);
 
-        // 分包傳送 (每包 80 bytes 確保 iPad BLE 傳輸穩定不掉字)
         const chunkSize = 80;
         for (let i = 0; i < payload.length; i += chunkSize) {
           const chunk = payload.slice(i, i + chunkSize);
@@ -728,7 +758,6 @@
       };
 
       try {
-        // 指定使用前置鏡頭 ("user")
         await html5QrCode.start({ facingMode: "user" }, config, onScanSuccess, () => {});
       } catch (e) {
         showAlert('無法啟動前鏡頭', '請確認瀏覽器已允許相機權限，或改用輸入學號查詢。', '📷');
