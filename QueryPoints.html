@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>聖誕閱讀冒險王｜點數與獎品自助查詢站</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: linear-gradient(135deg, #14532d 0%, #064e3b 50%, #7f1d1d 100%);
+      user-select: none;
+      overflow-x: hidden;
+    }
+    .pulse-ring {
+      animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulse-ring {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.02); opacity: 0.92; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4 md:p-8 text-slate-800">
+
+  <!-- 頂部標題區 -->
+  <header class="w-full max-w-4xl text-center text-white mt-1">
+    <div class="inline-flex items-center gap-2 bg-red-600/90 border border-amber-300/60 px-5 py-1.5 rounded-full text-amber-200 font-bold text-base md:text-lg mb-2 shadow-lg">
+      <span>🎄 平興國小圖書館 ‧ 12/21 - 1/15 🎄</span>
+    </div>
+    <h1 class="text-3xl md:text-5xl font-black tracking-wider drop-shadow-md">
+      聖誕閱讀冒險王｜點數查詢站
+    </h1>
+    <p class="text-emerald-100 text-lg md:text-xl mt-1.5 font-medium">
+      請將借書證條碼對準下方掃描機「逼」一聲，看看你能換什麼好禮！
+    </p>
+  </header>
+
+  <!-- 中央主卡片區 -->
+  <main class="w-full max-w-3xl my-auto">
+    
+    <!-- 條碼接收框 -->
+    <div class="mb-5 relative">
+      <div class="bg-white/95 backdrop-blur rounded-2xl p-3.5 shadow-xl border-4 border-amber-400 flex items-center gap-3">
+        <span class="text-3xl">🔍</span>
+        <input 
+          type="text" 
+          id="barcodeInput" 
+          autocomplete="off" 
+          inputmode="none"
+          placeholder="等待掃描借書證條碼..." 
+          class="w-full text-2xl md:text-3xl font-bold text-slate-700 bg-transparent focus:outline-none tracking-widest"
+        />
+        <button 
+          onclick="manualSearch()" 
+          class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold px-5 py-2.5 rounded-xl text-lg transition shrink-0">
+          查詢
+        </button>
+      </div>
+      <!-- 同步狀態列 -->
+      <div class="flex items-center justify-between text-xs md:text-sm text-amber-200 mt-1.5 px-1">
+        <span id="syncStatus">⏳ 正在下載最新點數與獎品名冊...</span>
+        <button onclick="syncDatabase(true)" class="underline hover:text-white">
+          立即手動更新資料
+        </button>
+      </div>
+    </div>
+
+    <!-- 狀態 1：待機畫面 -->
+    <div id="idleCard" class="bg-white/95 rounded-3xl p-8 md:p-12 shadow-2xl text-center border-t-8 border-red-600 pulse-ring">
+      <div class="text-7xl md:text-8xl mb-4">🎅🎁</div>
+      <h2 class="text-2xl md:text-4xl font-black text-slate-800 mb-3">
+        刷借書證，看看你能換哪個聖誕禮物！
+      </h2>
+      <p class="text-slate-500 text-lg md:text-xl">
+        本機僅供查詢點數與獎品建議；確認要兌換時，請持借書證找圖書館志工喔！
+      </p>
+    </div>
+
+    <!-- 狀態 2：查詢結果看板（含獎品建議與鼓勵語） -->
+    <div id="resultCard" class="hidden bg-white rounded-3xl p-6 md:p-8 shadow-2xl border-t-8 border-emerald-600 relative overflow-hidden">
+      <!-- 學生基本資料與目前點數 -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between border-b-2 border-slate-100 pb-4 mb-5 gap-4">
+        <div>
+          <span class="inline-block bg-emerald-100 text-emerald-800 font-bold px-3 py-0.5 rounded-lg text-sm md:text-base mb-1">
+            學號：<span id="resId">-</span>
+          </span>
+          <div class="text-3xl md:text-5xl font-black text-slate-800 mt-1">
+            <span id="resClassSeat" class="text-emerald-700 mr-2">-</span>
+            <span id="resName">-</span>
+          </div>
+        </div>
+        <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl px-6 py-3 text-center shrink-0">
+          <div class="text-sm md:text-base font-bold text-amber-800">目前累積點數</div>
+          <div class="text-5xl md:text-6xl font-black text-red-600 my-0.5">
+            <span id="resPoints">0</span> <span class="text-2xl font-bold text-slate-600">點</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 動態鼓勵標語區 -->
+      <div id="encourageBanner" class="rounded-2xl p-4 mb-5 text-center font-bold text-lg md:text-xl border-2">
+      </div>
+
+      <!-- 獎品兌換建議清單區（唯讀展示） -->
+      <div id="prizeSuggestionSection" class="mb-5">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 id="prizeSectionTitle" class="text-lg md:text-xl font-black text-slate-700 flex items-center gap-2">
+            🎁 獎品兌換小建議
+          </h3>
+          <span class="text-xs md:text-sm text-slate-400">※ 實際數量以現場櫃檯為準</span>
+        </div>
+        <div id="prizeListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- 由 JS 動態填入可兌換或目標獎品卡片 -->
+        </div>
+      </div>
+
+      <!-- 底部自動返回提示與手動清除鈕 -->
+      <div class="flex items-center justify-between text-slate-500 text-base md:text-lg pt-3 border-t border-slate-100">
+        <span>⏳ 畫面將於 <strong id="countdownSec" class="text-red-600 text-xl">8</strong> 秒後自動清除</span>
+        <button 
+          onclick="resetToIdle()" 
+          class="bg-slate-200 hover:bg-slate-300 active:scale-95 text-slate-800 font-bold px-5 py-2 rounded-xl transition">
+          清除畫面（換下一位）
+        </button>
+      </div>
+    </div>
+
+    <!-- 狀態 3：查無資料提示 -->
+    <div id="errorCard" class="hidden bg-white rounded-3xl p-8 md:p-10 shadow-2xl text-center border-t-8 border-red-500">
+      <div class="text-6xl mb-3">⚠️</div>
+      <h2 id="errorTitle" class="text-2xl md:text-3xl font-black text-red-600 mb-2">查無此借書證資料</h2>
+      <p id="errorDesc" class="text-slate-600 text-lg mb-6">請確認條碼是否刷清楚，或洽詢圖書館老師與志工。</p>
+      <button 
+        onclick="resetToIdle()" 
+        class="bg-red-600 hover:bg-red-700 text-white font-bold px-8 py-3 rounded-xl text-xl">
+        重新掃描
+      </button>
+    </div>
+
+  </main>
+
+  <footer class="text-emerald-200/80 text-sm md:text-base text-center mt-3">
+    平興國小教務處 ‧ 閱讀推廣自助查詢系統（純查詢模式）
+  </footer>
+
+  <script>
+    // ==========================================
+    // 請填入你的 GAS 部署網址
+    // ==========================================
+    const GAS_WEB_APP_URL = "請替換成你的_GAS_部署網址";
+
+    // 本地快取資料
+    let studentCache = {};
+    let prizeList = []; // 儲存獎品清單 [{ name, points, stock }]
+    let isInitialLoaded = false;
+
+    const barcodeInput = document.getElementById('barcodeInput');
+    const idleCard = document.getElementById('idleCard');
+    const resultCard = document.getElementById('resultCard');
+    const errorCard = document.getElementById('errorCard');
+    const syncStatus = document.getElementById('syncStatus');
+
+    let countdownInterval = null;
+
+    // 1. 保持輸入框永遠處於 Focus 狀態
+    function keepFocus() {
+      if (document.activeElement !== barcodeInput) {
+        barcodeInput.focus();
+      }
+    }
+    window.addEventListener('load', () => {
+      keepFocus();
+      syncDatabase(true);
+      // 每 30 秒在背景靜默更新一次最新點數與獎品庫存
+      setInterval(() => syncDatabase(false), 30000);
+    });
+    document.addEventListener('click', keepFocus);
+    setInterval(keepFocus, 1500);
+
+    // 2. 下載/背景同步全校點數名冊與獎品清單
+    async function syncDatabase(showLoadingText) {
+      if (showLoadingText) {
+        syncStatus.textContent = "⏳ 正在同步最新點數與獎品資料...";
+      }
+      try {
+        // 若你的 Code.gs 的 doGet 不需帶參數即可回傳學生與獎品，可直接改為 fetch(GAS_WEB_APP_URL)
+        const response = await fetch(`${GAS_WEB_APP_URL}?action=getInitData`);
+        const data = await response.json();
+
+        // 解析學生資料
+        const list = data.students || data.members || data.data || (Array.isArray(data) ? data : []);
+        if (list.length > 0) {
+          const newMap = {};
+          list.forEach(s => {
+            const rawId = String(s.id || s.studentId || s.memberId || '').trim();
+            if (rawId) {
+              newMap[rawId] = {
+                id: rawId,
+                className: s.className || s.class || '',
+                seat: s.seat || s.number || '',
+                name: s.name || s.studentName || '',
+                points: Number(s.points ?? s.totalPoints ?? 0)
+              };
+            }
+          });
+          studentCache = newMap;
+          isInitialLoaded = true;
+        }
+
+        // 解析獎品清單（自動相容常見欄位名稱）
+        const rawPrizes = data.prizes || data.rewards || data.items || [];
+        if (Array.isArray(rawPrizes) && rawPrizes.length > 0) {
+          prizeList = rawPrizes
+            .map(p => ({
+              name: p.name || p.prizeName || p.title || '神祕小禮物',
+              points: Number(p.points ?? p.cost ?? p.requiredPoints ?? 0),
+              stock: p.stock !== undefined ? Number(p.stock) : 999
+            }))
+            .filter(p => p.points > 0)
+            .sort((a, b) => a.points - b.points); // 依所需點數由低到高排序
+        }
+
+        if (isInitialLoaded) {
+          const now = new Date();
+          const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+          syncStatus.textContent = `🟢 已就緒（${Object.keys(studentCache).length} 位學生 ‧ 最後同步 ${timeStr}）`;
+        }
+      } catch (err) {
+        console.error("同步失敗:", err);
+        syncStatus.textContent = isInitialLoaded 
+          ? "🟡 背景同步暫時異常（目前使用快取資料查詢）" 
+          : "🔴 無法連線至資料庫，請檢查網路或 GAS 網址";
+      }
+    }
+
+    // 3. 監聽條碼掃描機 Enter 鍵
+    barcodeInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const code = barcodeInput.value.trim();
+        if (code) {
+          instantLookup(code);
+        }
+      }
+    });
+
+    function manualSearch() {
+      const code = barcodeInput.value.trim();
+      if (code) {
+        instantLookup(code);
+      }
+    }
+
+    function showCard(cardToShow) {
+      [idleCard, resultCard, errorCard].forEach(c => c.classList.add('hidden'));
+      cardToShow.classList.remove('hidden');
+    }
+
+    // 4. 瞬間查詢 + 獎品建議與鼓勵引擎
+    function instantLookup(studentId) {
+      barcodeInput.value = '';
+      clearTimers();
+
+      if (!isInitialLoaded) {
+        showError('資料庫尚未載入完成', '請稍候 2 秒待上方顯示綠燈「已就緒」後再刷卡。');
+        return;
+      }
+
+      const student = studentCache[studentId] || studentCache[studentId.replace(/^0+/, '')];
+
+      if (!student) {
+        showError('查無此借書證資料', `掃描到的條碼為「${studentId}」，請確認是否為有效的借書證條碼。`);
+        return;
+      }
+
+      // 填入基本資訊
+      document.getElementById('resId').textContent = student.id;
+      document.getElementById('resClassSeat').textContent = 
+        (student.className && student.seat) ? `${student.className} ${student.seat}號` : `${student.className}${student.seat}`;
+      document.getElementById('resName').textContent = student.name;
+      document.getElementById('resPoints').textContent = student.points;
+
+      // 產生鼓勵標語與獎品兌換建議
+      renderAdviceAndPrizes(student.points);
+
+      showCard(resultCard);
+      startAutoReset(8); // 讓孩子有充裕時間看獎品建議，8 秒後自動重置
+      keepFocus();
+    }
+
+    function renderAdviceAndPrizes(points) {
+      const banner = document.getElementById('encourageBanner');
+      const section = document.getElementById('prizeSuggestionSection');
+      const sectionTitle = document.getElementById('prizeSectionTitle');
+      const container = document.getElementById('prizeListContainer');
+      container.innerHTML = '';
+
+      // 篩選出仍有庫存的獎品
+      const availablePrizes = prizeList.filter(p => p.stock > 0);
+
+      // 情況 A：後端沒有設定獎品清單時的純鼓勵模式
+      if (availablePrizes.length === 0) {
+        section.classList.add('hidden');
+        if (points > 0) {
+          banner.className = "rounded-2xl p-5 mb-5 text-center font-bold text-xl bg-emerald-50 border-2 border-emerald-300 text-emerald-900";
+          banner.innerHTML = `🌟 太棒了！你已經累積了 <span class="text-red-600 text-2xl">${points} 點</span>！<br><span class="text-base font-medium text-slate-600">繼續閱讀集滿更多點數，就能去圖書館櫃檯找志工兌換聖誕好禮囉！</span>`;
+        } else {
+          banner.className = "rounded-2xl p-5 mb-5 text-center font-bold text-xl bg-amber-50 border-2 border-amber-300 text-amber-900";
+          banner.innerHTML = `📖 聖誕閱讀冒險準備出發！<br><span class="text-base font-medium text-slate-600">快去挑選喜歡的好書完成閱讀任務，累積你的第一點吧！</span>`;
+        }
+        return;
+      }
+
+      section.classList.remove('hidden');
+
+      // 找出「目前點數可兌換」與「還差一點就能換」的獎品
+      const redeemable = availablePrizes.filter(p => points >= p.points);
+      const nextTarget = availablePrizes.find(p => p.points > points);
+
+      if (redeemable.length > 0) {
+        // 已有資格兌換獎品！
+        const maxPrize = redeemable[redeemable.length - 1];
+        let nextHint = nextTarget 
+          ? `（再集 <strong class="text-red-600">${nextTarget.points - points} 點</strong> 就能挑戰「${nextTarget.name}」喔！）` 
+          : `（你已經達到最高階獎品的兌換門檻囉，超級厲害！）`;
+
+        banner.className = "rounded-2xl p-4 mb-5 text-center font-bold text-lg md:text-xl bg-emerald-50 border-2 border-emerald-400 text-emerald-900";
+        banner.innerHTML = `🎉 恭喜你！目前點數已經可以兌換 <span class="text-red-600 underline">${redeemable.length} 種</span> 獎品囉！<br><span class="text-sm md:text-base font-medium text-slate-700">想兌換請拿借書證找志工；想換大獎也可以繼續集點 ${nextHint}</span>`;
+
+        sectionTitle.innerHTML = `🎁 你現在已經可以兌換這些獎品：`;
+        
+        // 顯示可兌換的獎品（最多顯示前 4 項，避免版面過長）
+        redeemable.slice().reverse().slice(0, 4).forEach(p => {
+          const card = document.createElement('div');
+          card.className = "flex items-center justify-between bg-emerald-50/70 border border-emerald-200 rounded-xl px-4 py-3";
+          card.innerHTML = `
+            <div>
+              <div class="font-black text-slate-800 text-lg">${p.name}</div>
+              <div class="text-xs text-emerald-700 font-bold">✅ 已達兌換門檻</div>
+            </div>
+            <span class="bg-red-600 text-white font-black px-3 py-1 rounded-lg text-base shrink-0">
+              ${p.points} 點
+            </span>
+          `;
+          container.appendChild(card);
+        });
+
+      } else {
+        // 點數尚未達到任何獎品門檻（包含 0 點或差一點點）
+        const minPrize = availablePrizes[0];
+        const diff = minPrize.points - points;
+
+        if (points === 0) {
+          banner.className = "rounded-2xl p-4 mb-5 text-center font-bold text-lg md:text-xl bg-amber-50 border-2 border-amber-300 text-amber-900";
+          banner.innerHTML = `🎅 歡迎加入聖誕閱讀冒險！<br><span class="text-sm md:text-base font-medium text-slate-700">只要集滿 <strong class="text-red-600">${minPrize.points} 點</strong>，就能兌換第一個聖誕小禮物囉，加油！</span>`;
+        } else {
+          banner.className = "rounded-2xl p-4 mb-5 text-center font-bold text-lg md:text-xl bg-amber-50 border-2 border-amber-400 text-amber-900";
+          banner.innerHTML = `🔥 距離兌換獎品只差一步囉！再加油集 <span class="text-red-600 text-2xl">${diff} 點</span> 就能換禮物了！`;
+        }
+
+        sectionTitle.innerHTML = `🎯 努力目標（集滿點數就能換）：`;
+        availablePrizes.slice(0, 4).forEach(p => {
+          const need = p.points - points;
+          const card = document.createElement('div');
+          card.className = "flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-4 py-3";
+          card.innerHTML = `
+            <div>
+              <div class="font-bold text-slate-700 text-lg">${p.name}</div>
+              <div class="text-xs text-amber-700 font-bold">還差 ${need} 點</div>
+            </div>
+            <span class="bg-slate-200 text-slate-700 font-bold px-3 py-1 rounded-lg text-base shrink-0">
+              需 ${p.points} 點
+            </span>
+          `;
+          container.appendChild(card);
+        });
+      }
+    }
+
+    function showError(title, desc) {
+      document.getElementById('errorTitle').textContent = title;
+      document.getElementById('errorDesc').textContent = desc;
+      showCard(errorCard);
+      startAutoReset(4);
+    }
+
+    function startAutoReset(seconds) {
+      clearTimers();
+      let remaining = seconds;
+      const secEl = document.getElementById('countdownSec');
+      if (secEl) secEl.textContent = remaining;
+
+      countdownInterval = setInterval(() => {
+        remaining--;
+        if (secEl) secEl.textContent = remaining;
+        if (remaining <= 0) {
+          resetToIdle();
+        }
+      }, 1000);
+    }
+
+    function clearTimers() {
+      if (countdownInterval) clearInterval(countdownInterval);
+    }
+
+    function resetToIdle() {
+      clearTimers();
+      barcodeInput.value = '';
+      showCard(idleCard);
+      keepFocus();
+    }
+  </script>
+</body>
+</html>
