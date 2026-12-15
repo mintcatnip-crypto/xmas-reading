@@ -138,7 +138,7 @@
     </section>
   </main>
 
-  <!-- 獎品兌換單 Modal (直接套印班級座號姓名、無系統核對學號、支援 BLE 藍牙直印與 USB 驅動列印) -->
+  <!-- 獎品兌換單 Modal -->
   <div id="receiptModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border-4 border-red-600">
       
@@ -199,7 +199,7 @@
         </div>
       </div>
 
-      <!-- 操作按鈕區 (支援藍牙直印與 USB 驅動列印，任按一種即鎖定) -->
+      <!-- 操作按鈕區 -->
       <div class="no-print mt-4 space-y-2">
         <div id="printLimitNotice" class="text-center text-xs font-black text-red-600 bg-red-50 py-1.5 px-2 rounded-lg border border-red-200">
           ⚠️ 每張兌換單限列印一次，請選擇出單方式
@@ -240,7 +240,7 @@
 
   <script>
     // ★★★ 請將下方網址替換為你的 Google Apps Script 網頁應用程式部署網址 (/exec) ★★★
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyspQFfk7R6uL7zPRyg0XhWHwbZeeSKOURDrH9t8O_t8kVTr2RPuEAtn2SA8DzMBDuV/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/你的部署ID/exec';
 
     let studentsCache = {};
     let rewardList = [];
@@ -249,11 +249,10 @@
     let html5QrCode = null;
     let isSynced = false;
 
-    // BLE 藍牙出單機快取物件 (保持連線，免每次重新配對)
     let bleDevice = null;
     let bleWriteChar = null;
 
-    // ================= 瀏覽器原生 Big5 編碼器 (不依賴外部 CDN、直接對應台灣版 XP-Q90EC) =================
+    // ================= 瀏覽器原生 Big5 編碼器 =================
     let big5EncodeMap = null;
     function initBig5Encoder() {
       if (big5EncodeMap) return;
@@ -289,7 +288,6 @@
         if (pair) {
           bytes.push(pair[0], pair[1]);
         } else {
-          // 遇到 Big5 未收錄的符號時補全形空格，避免雙位元組錯位
           bytes.push(0xA1, 0x40);
         }
       }
@@ -724,7 +722,7 @@
       }
     }
 
-    // ================= 方式 B：USB 驅動程式網頁列印 (58mm 專屬排版) =================
+    // ================= 方式 B：USB 驅動程式網頁列印 (針對 48mm 有效列印寬度校正不偏移) =================
     function printReceiptClean() {
       if (!lastReceipt || lastReceipt.printed) return;
       lockPrintButtons();
@@ -739,9 +737,9 @@
       const iframe = document.createElement('iframe');
       iframe.id = 'cleanPrintFrame';
       iframe.style.position = 'fixed';
-      iframe.style.right = '0';
-      iframe.style.bottom = '0';
-      iframe.style.width = '0';
+      iframe.style.left = '0';
+      iframe.style.top = '0';
+      iframe.style.width = '48mm';
       iframe.style.height = '0';
       iframe.style.border = '0';
       document.body.appendChild(iframe);
@@ -755,52 +753,72 @@
           <meta charset="UTF-8">
           <title>聖誕閱讀獎品兌換單</title>
           <style>
-            @page { size: 58mm auto; margin: 2mm; }
-            body {
-              font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
-              width: 52mm;
-              margin: 0 auto;
-              padding: 2mm 0;
-              color: #000;
-              background: #fff;
+            * {
+              box-sizing: border-box;
+              margin: 0;
+              padding: 0;
+            }
+            @page {
+              size: 58mm auto;
+              margin: 0;
+            }
+            html, body {
+              width: 46mm;
+              margin: 0;
+              padding: 1mm 1.5mm;
+              font-family: "Microsoft JhengHei", "SimHei", sans-serif;
+              color: #000000;
+              background: #ffffff;
               font-size: 12px;
-              line-height: 1.45;
+              line-height: 1.4;
+              -webkit-print-color-adjust: exact;
             }
             .center { text-align: center; }
-            .title { font-size: 14px; font-weight: 900; white-space: nowrap; margin-top: 2px; }
-            .dashed { border-bottom: 1.5px dashed #000; margin: 6px 0; }
-            .box { border: 2px solid #000; border-radius: 6px; padding: 6px 4px; text-align: center; font-weight: 900; font-size: 12px; margin: 6px 0; }
-            .info-row { font-size: 15px; font-weight: 900; margin: 6px 0; }
-            .info-val { text-decoration: underline; text-underline-offset: 3px; padding: 0 4px; }
-            .reward-name { font-size: 15px; font-weight: 900; margin: 4px 0; }
-            .stamp-row { display: flex; align-items: flex-end; margin-top: 6px; font-weight: bold; }
-            .line { flex: 1; border-bottom: 1.5px solid #000; margin-left: 4px; height: 16px; }
-            .footer { text-align: center; font-size: 11px; font-weight: bold; margin-top: 10px; padding-top: 6px; border-top: 1px solid #ccc; }
+            .sub-title { font-size: 11px; font-weight: 700; }
+            .main-title { font-size: 15px; font-weight: 900; margin-top: 2px; letter-spacing: 0.5px; }
+            .dashed { border-bottom: 1.5px dashed #000; margin: 5px 0; width: 100%; }
+            .box {
+              border: 1.5px solid #000;
+              padding: 4px 2px;
+              text-align: center;
+              font-weight: 900;
+              font-size: 11.5px;
+              margin: 5px 0;
+              width: 100%;
+            }
+            .label-sm { font-size: 11px; font-weight: 900; margin-top: 4px; }
+            .info-row { font-size: 15px; font-weight: 900; margin: 4px 0; }
+            .info-val { text-decoration: underline; text-underline-offset: 3px; padding: 0 3px; }
+            .reward-name { font-size: 15px; font-weight: 900; margin: 4px 0; word-break: break-all; }
+            .detail-row { font-size: 12px; font-weight: 700; margin: 2px 0; }
+            .stamp-row { display: flex; align-items: flex-end; margin-top: 6px; font-size: 12px; font-weight: 700; }
+            .line { flex: 1; border-bottom: 1.5px solid #000; margin-left: 3px; height: 14px; }
+            .footer { text-align: center; font-size: 11px; font-weight: 700; margin-top: 8px; padding-top: 4px; }
           </style>
         </head>
         <body>
           <div class="center">
-            <div style="font-size:11px; font-weight:bold;">桃園市平興國小・圖書推廣活動</div>
-            <div class="title">🎄 聖誕閱讀獎品兌換單 🎄</div>
+            <div class="sub-title">桃園市平興國小・圖書推廣活動</div>
+            <div class="main-title">聖誕閱讀獎品兌換單</div>
           </div>
           <div class="dashed"></div>
           <div class="box">
             ★ 請確認下方領獎人資料後 ★<br>
             持本單至【教務處】兌換獎品
           </div>
-          <div style="font-size:11px; font-weight:900; margin-top:6px;">👤 領獎人資料：</div>
+          <div class="label-sm">領獎人資料：</div>
           <div class="info-row">班 級：<span class="info-val">${stuClass}</span> 班</div>
           <div class="info-row">座 號：<span class="info-val">${stuSeat}</span> 號</div>
           <div class="info-row">姓 名：<span class="info-val">${stuName}</span></div>
           <div class="dashed"></div>
-          <div style="font-size:11px; font-weight:bold;">兌換獎品項目：</div>
-          <div class="reward-name">🎁 ${lastReceipt.rewardName}</div>
-          <div style="font-weight:bold;">扣除點數：-${lastReceipt.cost} 點</div>
-          <div style="font-weight:bold;">剩餘可用點數：${lastReceipt.remainingPoints} 點</div>
+          <div class="label-sm">兌換獎品項目：</div>
+          <div class="reward-name">【${lastReceipt.rewardName}】</div>
+          <div class="detail-row">扣除點數：-${lastReceipt.cost} 點</div>
+          <div class="detail-row">剩餘可用點數：${lastReceipt.remainingPoints} 點</div>
           <div class="dashed"></div>
           <div class="stamp-row"><span>教務處發放核章：</span><span class="line"></span></div>
-          <div style="font-weight:bold; margin-top:6px;">狀態：已領取 □</div>
-          <div class="footer">謝謝參與！請繼續閱讀探險！<br>🎄 Merry Christmas!</div>
+          <div class="detail-row" style="margin-top:5px;">狀態：已領取 □</div>
+          <div class="footer">謝謝參與！請繼續閱讀探險！<br>Merry Christmas!</div>
         </body>
         </html>
       `);
